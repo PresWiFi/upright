@@ -27,6 +27,8 @@ import com.blakeriding.upright.allSlotsOn
 import com.blakeriding.upright.dateOf
 import com.blakeriding.upright.exportCsv
 import com.blakeriding.upright.medStreak
+import com.blakeriding.upright.Transfer
+import com.blakeriding.upright.Store
 import com.blakeriding.upright.nowMs
 import com.blakeriding.upright.slotState
 import com.blakeriding.upright.toast
@@ -48,6 +50,16 @@ fun HistoryScreen(state: AppState) {
         try {
             ctx.contentResolver.openOutputStream(uri)?.use { it.write(exportCsv(state, nowMs(), zone()).toByteArray()) }
             ctx.toast("Exported")
+        } catch (e: Exception) {
+            ctx.toast("Export failed: ${e.message}")
+        }
+    }
+    val exportTether = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        try {
+            val json = Transfer.json.encodeToJsonElement(AppState.serializer(), Store.state.value)
+            ctx.contentResolver.openOutputStream(uri)?.use { it.write(Transfer.export(Transfer.UPRIGHT, json, nowMs()).toByteArray()) }
+            ctx.toast("Exported. Open Tether › Settings › Import.")
         } catch (e: Exception) {
             ctx.toast("Export failed: ${e.message}")
         }
@@ -86,7 +98,10 @@ fun HistoryScreen(state: AppState) {
         item { SectionTitle("Last 30 days") }
         items(days, key = { it.toEpochDay() }) { day -> DayRow(day, state, now) }
         item {
-            OutlinedButton(onClick = { export.launch("upright-${today}.csv") }, modifier = Modifier.padding(vertical = 24.dp)) { Text("Export CSV") }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(vertical = 24.dp)) {
+                OutlinedButton(onClick = { export.launch("upright-${today}.csv") }) { Text("Export CSV") }
+                OutlinedButton(onClick = { exportTether.launch("upright-export-${today}.json") }) { Text("Export for Tether") }
+            }
         }
     }
 }
